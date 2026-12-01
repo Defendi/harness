@@ -21,3 +21,7 @@
   - `git reset --hard` é proibido sem autorização explícita.
   - `git push --force` ou `--force-with-lease` é proibido em branches protegidas.
 - Sempre verifique `git status` e `git diff` antes de fazer o commit.
+
+## 4. Sincronização Remota e Verificação Obrigatória de CI
+- Após qualquer implementação, correção de bug ou alteração em documentação, realize o commit semântico (referenciando o card Jira) e o `git push` para a branch ativa/`main`.
+- **Verificação Obrigatória da Pipeline de CI (`CI Hermetic Test Suite`):** Sempre após realizar um commit e `git push`, é obrigatório verificar e aguardar a conclusão bem-sucedida da pipeline de CI Hermetic Test no GitHub Actions (`gh run list` / `gh run watch --exit-status`) antes de iniciar outro card ou encerrar a tarefa. Em caso de falha, investigar e corrigir imediatamente.
