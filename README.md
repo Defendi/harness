@@ -36,6 +36,7 @@ O repositório disponibiliza uma suíte completa de artefatos de referência e f
 │   ├── test-plan.md                # Modelo de matriz e relatório de testes
 │   ├── review.md                   # Modelo de relatório de code review
 │   ├── release-notes.md            # Modelo de changelog e notas de versão
+│   ├── layperson-summary-comment.md # Modelo de resumo executivo para humanos leigos em cards concluídos
 │   └── handoff.yaml                # Manifesto estruturado de transição entre agentes
 │
 ├── rules/                          # Catálogo oficial de regras modulares (.agents/rules/)
@@ -191,14 +192,115 @@ Os scripts sob `scripts/` formam o **motor de execução autônoma** utilizado p
 3. **Agent & Platform Agnostic:**
    - Neutralidade absoluta de provedores. Adaptadores como `CLAUDE.md` e `GEMINI.md` apenas traduzem a descoberta e apontam para `AGENTS.md`.
    - Compatível com qualquer perfil e organização do GitHub e qualquer espaço do Jira Cloud.
-4. **Gate Estrito de Papéis:**
+4. **Gate Estrito de Papéis (1 Etapa = 1 Agente Especializado):**
    - O agente principal atua **exclusivamente como orquestrador** e despachante. Não inspeciona código para programar diretamente.
-   - **Planner:** Responsável por descobrir o problema central, realizar o planejamento e quebrar a solução em épicos e tarefas com critérios de aceite detalhados.
-   - **Product Owner (P.O.):** Conduz brainstorming e formaliza regras de negócio em PRDs (`docs/prds/`).
-   - **Architect:** Mantém o TRD (`docs/trd.md`), registra ADRs e formaliza especificações na metodologia OpenSPEC (`docs/specs/`).
-   - **Developer:** Implementação e testes unitários.
-   - **Reviewer:** Code review estático e auditoria.
-   - **Tester:** QA e tríade de validação hermética.
+   - Cada etapa do ciclo de vida é operada por um subagente com escopo restrito, entradas claras, critérios de qualidade rígidos e artefatos formais versionados.
+
+---
+
+## 👥 Especialização dos Agentes (Papéis e Responsabilidades)
+
+Cada agente possui isolamento de atribuições para garantir que nenhuma etapa seja negligenciada ou acumulada:
+
+### 1. `po` (Product Owner)
+* **Propósito:** Empatia com o usuário, entendimento das dores de negócio e formalização de requisitos funcionais.
+* **O que faz:**
+  * Conduz descoberta e ideação com stakeholders usando a skill `brainstorming`.
+  * Define personas, regras de negócio, jornadas de usuário e critérios de aceitação sob a perspectiva de valor.
+  * Elabora e versiona o Product Requirements Document em `docs/prds/PRD-NNN-<slug>.md`.
+* **Entradas:** Ideia bruta do usuário, cards no Jira (`Backlog`), contexto de mercado.
+* **Artefatos Produzidos:** `docs/prds/PRD-NNN-<slug>.md` (com status `pronto`).
+* **Restrições:** Não define arquitetura de baixo nível, schemas de banco de dados nem edita código.
+
+### 2. `architect` (Arquiteto de Soluções)
+* **Propósito:** Desenho estrutural do sistema, decisões técnicas de alto nível e requisitos não-funcionais (NFRs).
+* **O que faz:**
+  * Avalia o PRD aprovado e atualiza as diretrizes arquiteturais em `docs/trd.md` (Technical Requirements Document).
+  * Modela limites de módulos, contratos de interfaces e fluxo de dados.
+  * Redige Architectural Decision Records (ADRs) em `docs/decisions/` justificando trade-offs.
+  * Estabelece guardrails de isolamento de credenciais e segurança Zero Trust.
+* **Entradas:** PRD aprovado em `docs/prds/`, baseline do `docs/trd.md`.
+* **Artefatos Produzidos:** `docs/trd.md`, `docs/decisions/ADR-NNN-<title>.md`, diagramas em `docs/architecture/`.
+* **Restrições:** Não implementa código de produção nem altera o escopo de negócio do PRD.
+
+### 3. `planner` (Planejador e Analista de Requisitos)
+* **Propósito:** Decomposição técnica, quebra atômica de tarefas e formalização de especificações executáveis.
+* **O que faz:**
+  * Traduz o PRD e o TRD aprovados em especificações formais executáveis na metodologia **OpenSPEC** (`docs/specs/`).
+  * Decompõe a funcionalidade em histórias, épicos e tasks atômicas no Jira.
+  * Define critérios de aceitação rigorosos no formato *Given-When-Then* e diretrizes de testes unitários.
+* **Entradas:** PRD (`docs/prds/`) e TRD (`docs/trd.md`) devidamente aprovados.
+* **Artefatos Produzidos:** `docs/specs/<jira>-<slug>.md` (OpenSPEC), tasks e subtarefas detalhadas no Jira.
+* **Restrições:** Não escreve código-fonte; foca exclusivamente em viabilizar a execução precisa pelo desenvolvedor.
+
+### 4. `developer` (Desenvolvedor de Software)
+* **Propósito:** Transformação de especificações executáveis em código-fonte testado, limpo e manutenível via ciclo TDD mandatório.
+* **O que faz:**
+  * Valida contratos prévios (interfaces, classes, assinaturas e schemas) no plano de implementação antes de qualquer escrita de código ou teste.
+  * Cria a branch de feature associada à issue (`feat/MCPS-123-...`).
+  * Executa o ciclo TDD mandatório: escreve testes unitários herméticos em `tests/unit/` (RED) cobrindo caminhos felizes, bordas e erros; implementa o código mínimo em `src/` (GREEN); refatora com tipagem estrita e linter (REFACTOR).
+  * Implementa testes de integração para adaptadores em `tests/integration/` usando fixtures herméticas.
+  * Executa linters, formatadores e suíte de testes locais antes de submeter para revisão.
+* **Entradas:** OpenSPEC (`docs/specs/`), arquitetura, plano de implementação com contratos prévios e critérios de aceite no Jira.
+* **Artefatos Produzidos:** Testes unitários prévios em `tests/unit/`, código-fonte em `src/`, testes de integração em `tests/integration/`, diff de implementação.
+* **Restrições:** Não inventa contratos não especificados previamente, não escreve código de produção antes dos testes unitários correspondentes (TDD obrigatório), não faz commit na branch principal (`main`) e não aprova o próprio review.
+
+### 5. `reviewer` (Revisor de Código)
+* **Propósito:** Inspeção estática rigorosa de código, conformidade arquitetural e aderência aos padrões de engenharia.
+* **O que faz:**
+  * Analisa o git diff linha por linha em relação aos padrões de clean code (`coding-standards.md`).
+  * Valida se a implementação cumpre integralmente os critérios da especificação OpenSPEC.
+  * Verifica integridade de testes unitários e ausência de code smells.
+  * Se houver problemas: emite comentários pontuais no Jira e devolve para `Em Desenvolvimento`.
+* **Entradas:** Git diff da branch de trabalho contra a `main`, `docs/specs/`.
+* **Artefatos Produzidos:** `docs/execution/<jira>-review.md`, comentários pontuais no Jira.
+* **Restrições:** Não edita o código diretamente para corrigir os erros encontrados.
+
+### 6. `security` (Auditor de Segurança)
+* **Propósito:** Verificação de postura defensiva, prevenção de vulnerabilidades e compliance com Zero Trust.
+* **O que faz:**
+  * Audita o fluxo e ciclo de vida de credenciais (zero tokens em git, logs ou memória de LLMs).
+  * Inspeciona riscos de injeção (command injection, path traversal, desserialização insegura).
+  * Analisa dependências e bibliotecas de terceiros contra vulnerabilidades conhecidas (CVEs).
+  * Valida se as permissões de ferramentas MCP seguem o princípio de menor privilégio (*Least Privilege*).
+* **Entradas:** Código aprovado no Code Review, arquivos de dependências (`pyproject.toml`, `package.json`).
+* **Artefatos Produzidos:** `docs/execution/<jira>-security.md`, comentários pontuais de segurança no Jira.
+* **Restrições:** Não relaxa parâmetros de segurança ou validação por conveniência de entrega.
+
+### 7. `tester` (QA & Testes Herméticos)
+* **Propósito:** Validação independente de qualidade funcional e operacional como segunda linha de defesa; auditoria dos testes do desenvolvedor e prevenção de regressão.
+* **O que faz:**
+  * Realiza auditoria independente dos testes unitários e de integração desenvolvidos no ciclo TDD, assegurando que não existam asserções vazias ou testes tautológicos.
+  * Elabora e executa cenários complementares de testes para validar comportamento sob condições adversas, timeouts, edge cases, injeção de dados inválidos e regressão.
+  * Executa a tríade hermética completa definida para a linguagem (linting, checagem estática de tipos e suíte de testes) e audita o threshold de cobertura mínima ($\ge 80\%$).
+* **Entradas:** Branch de trabalho com testes unitários e de integração verdes e revisada pelo reviewer.
+* **Artefatos Produzidos:** `docs/execution/<jira>-test-report.md`, aprovação ou reprovação formal do Quality Gate.
+* **Restrições:** Não confia cegamente apenas nos testes escritos pelo desenvolvedor, não ignora nem desativa testes quebrados para forçar builds verdes e não flexibiliza quality gates.
+
+### 8. `documentation` (Documentador Técnico)
+* **Propósito:** Manter a consistência absoluta e contínua entre o código em produção e a documentação técnica.
+* **O que faz:**
+  * Identifica todas as interfaces, rotas, variáveis de ambiente e configurações alteradas.
+  * Sincroniza diagramas de arquitetura, guias operacionais, contratos de API (OpenAPI/Swagger) e `README.md`.
+  * Valida integridade de links internos, blocos de código e sintaxe de diagramas mermaid.
+* **Entradas:** Código validado nos testes, especificações e contratos funcionais.
+* **Artefatos Produzidos:** Arquivos em `docs/` e `README.md` sincronizados, relatório de auditoria documental.
+* **Restrições:** Não altera requisitos funcionais ou comportamentos de arquitetura de forma autônoma.
+
+### 9. `release` (Engenheiro de Release)
+* **Propósito:** Empacotamento de entregáveis, execução do ciclo de entrega, conformidade com versionamento semântico e fechamento de ciclo.
+* **O que faz:**
+  * Conduz o **Ciclo de Entrega** (Build, Deploy, Anotação da execução e Fechamento integral).
+  * Ancara o Build, Deploy e Anotações no **card mais superior na hierarquia** (História > Épico > Tarefa).
+  * Verifica se todos os gates anteriores (Review, Segurança, Testes, Documentação) foram satisfeitos.
+  * Valida a operacionalidade 100% em runtime ativo real antes do fechamento.
+  * Compila histórico de commits e issues do Jira para gerar o changelog e release notes.
+  * Realiza merge seguro da branch na `main`, cria a tag de versão SemVer (`git tag -a vX.Y.Z`) e publica os pacotes.
+  * Gera e publica o **Resumo para Humanos Leigos** no Jira para cada card finalizado (conforme `layperson-summary-comment.md`).
+  * Executa o fechamento em cascata: **nenhum card da árvore permanece aberto após a conclusão**.
+* **Entradas:** Branch aprovada em todos os gates, issues concluídas no Jira.
+* **Artefatos Produzidos:** `docs/execution/release-vX.Y.Z.md`, tag git SemVer, artefatos distribuíveis.
+* **Restrições:** Não libera código com testes pendentes nem realiza push forçado (`force push`).
 5. **Upstream Engineering & Metodologia OpenSPEC:**
    - Brainstorming obrigatório antes de qualquer ação técnica.
    - O documento executável OpenSPEC **somente pode ser criado após PRD e TRD estarem escritos e aprovados**.
@@ -211,27 +313,54 @@ Os scripts sob `scripts/` formam o **motor de execução autônoma** utilizado p
 
 ## 🔁 Ciclo de Vida da Engenharia (Full Cycle)
 
+O modelo adota a governança estrita de **1 Etapa = 1 Status no Jira = 1 Agente Responsável**, eliminando gargalos ocultos e proporcionando rastreabilidade total:
+
 ```mermaid
 flowchart TD
-    Brainstorming["1. Brainstorming\n(Hard-Gate de Alinhamento)"] --> PRD["2. PRD de Feature\n(Product Owner Agent)"]
-    PRD --> TRD["3. TRD & ADRs\n(Architect Agent)"]
-    TRD --> OpenSPEC["4. OpenSPEC Executável\n(Metodologia OpenSPEC)"]
-    OpenSPEC --> Architecture["5. Architecture & Planning"]
-    Architecture --> Implementation["6. Implementation\n(Developer Agent)"]
-    Implementation --> Review["7. Review\n(Reviewer Agent)"]
-    Review --> Testing["8. Testing & QA\n(Tester Agent)"]
-    Testing --> Documentation["9. Documentation"]
-    Documentation --> Release["10. Release"]
+    Backlog["1. Backlog\n(Triagem / Humano)"] --> Refinamento["2. Em Refinamento\n(PO Agent)"]
+    Refinamento --> Arquitetura["3. Em Arquitetura\n(Architect Agent)"]
+    Arquitetura --> Planejamento["4. Em Planejamento\n(Planner Agent)"]
+    Planejamento --> AFazer["5. A Fazer\n(Fila de Execução)"]
+    AFazer --> Desenvolvimento["6. Em Desenvolvimento\n(Developer Agent)"]
+    Desenvolvimento --> Review["7. Em Review\n(Reviewer Agent)"]
+    
+    Review -->|Com Apontamentos| Desenvolvimento
+    Review -->|Aprovado 100%| Seguranca["8. Em Segurança\n(Security Agent)"]
+    
+    Seguranca -->|Vulnerabilidades| Desenvolvimento
+    Seguranca -->|Aprovado 100%| Testando["9. Em Testes\n(Tester Agent / QA)"]
+    
+    Testando -->|Falha em Testes / Bugs| Desenvolvimento
+    Testando -->|100% Verde| Documentacao["10. Em Documentação\n(Documentation Agent)"]
+    
+    Documentacao --> ProntoRelease["11. Pronto para Release\n(Release Agent)"]
+    ProntoRelease --> Concluido["12. Concluído\n(Release Fechada)"]
 ```
 
 ---
 
-## 📋 Regras de Movimentação dos Cards no Jira
+## 📋 Mapeamento de Status do Jira e Agentes Responsáveis
 
-```text
-Backlog ➔ A Fazer ➔ Em Andamento ➔ Pronto para Review ➔ Review ➔ Pronto Para Testar ➔ Testando ➔ Concluído
-```
-- **Resolução Dinâmica:** Os IDs de transição e status são descobertos em tempo de execução via API do Jira do projeto.
-- **Rejeição no Review:** comentários individuais pontuais no card e retorno imediato para `A Fazer`.
-- **Rejeição no QA:** comentários individuais pontuais no card e retorno imediato para `A Fazer`.
-- **Aprovação com Sugestões:** avança para o próximo estágio e sugestões viram novos cards em `Backlog`.
+| Etapa | Status Canônico no Jira | Agente Responsável | Artefato de Entrada | Trabalho Realizado | Critério de Saída (DoD da Etapa) |
+|:---:|:---|:---|:---|:---|:---|
+| **1** | **Backlog** | *Humano / Triage* | Demanda ou Ideia Bruta | Triagem inicial e priorização da issue | Card aceito para especificação formal |
+| **2** | **Em Refinamento** | `po` | Card Bruto | Brainstorming com stakeholder + Regras de negócio | PRD aprovado em `docs/prds/PRD-NNN.md` |
+| **3** | **Em Arquitetura** | `architect` | PRD aprovado | Modelagem de dados, limites de sistema e ADRs | TRD atualizado em `docs/trd.md` + ADRs |
+| **4** | **Em Planejamento** | `planner` | PRD + TRD | Quebra técnica detalhada e cenários executáveis | OpenSPEC em `docs/specs/` + Tasks no Jira |
+| **5** | **A Fazer** | *(Fila de Espera)* | OpenSPEC validado | Aguardando capacidade de desenvolvimento | Alocação do card para o desenvolvedor |
+| **6** | **Em Desenvolvimento** | `developer` | OpenSPEC | Implementação técnica + testes unitários | Build passando e testes unitários 100% |
+| **7** | **Em Review** | `reviewer` | PR / Git Diff | Revisão de padrões, clean code e arquitetura | Aprovação do Review Gate sem ressalvas |
+| **8** | **Em Segurança** | `security` | Código em Review | Auditoria SAST, segredos e dependências | Aprovação do Security Gate sem vulnerabilidades |
+| **9** | **Em Testes** | `tester` | Branch com build | Suíte hermética completa, lint, tipos e testes | 100% testes verdes (Testing Gate) |
+| **10** | **Em Documentação** | `documentation` | Código validado | Atualização de docs, README e referências | Docs sincronizados com a codebase real |
+| **11** | **Pronto para Release** | `release` | Docs sincronizados | Versionamento SemVer, tags e release notes | Tag criada e release notes publicadas |
+| **12** | **Concluído** | *Sistema / Release* | Release finalizada | Encerramento do ciclo de vida | Card fechado |
+
+### Regras Operacionais de Movimentação no Jira:
+- **Ciclo de Entrega (Build, Deploy, Anotação e Fechamento Integral):** O ciclo de entrega compõe-se de **Build** (História, Épico ou Tarefa), **Deploy** (História, Épico ou Tarefa) e **Anotação da Execução e Fechamento dos Cards**.
+- **Dependência do Card Superior:** O Build, Deploy e Anotações dependem do **card mais superior na ordem hierárquica** (História > Épico > Tarefa).
+- **Nenhum Card Aberto Após a Conclusão:** Ao concluir a entrega, todos os cards da árvore hierárquica (Tarefas filhas, Épicos e História pai) devem ser fechados em `Concluído`. Nenhum card permanece aberto.
+- **Resolução Dinâmica:** Os IDs de transição e status são resolvidos em tempo de execução via API do Jira (`getTransitionsForJiraIssue`).
+- **Retorno Direto por Reprovação:** Se houver apontamentos impeditivos em **Review**, **Segurança** ou **Testes**, o card retorna **diretamente para `Em Desenvolvimento`** com comentários técnicos individuais (arquivo, linha, causa e sugestão), sem reabrir desnecessariamente o fluxo de planejamento.
+- **Sugestões Não Bloqueantes:** Ideias e melhorias que não impedem a entrega atual não travam o card; o agente cria automaticamente novos cards em **`Backlog`** referenciando a issue de origem.
+

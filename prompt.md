@@ -360,6 +360,35 @@ Ao iniciar qualquer sessão ou receber qualquer demanda envolvendo cards, altera
 - **Skills sob Demanda**: Carregue as skills oficiais em [`.agents/skills/`](./.agents/skills/) apenas quando a tarefa exigir seus detalhes operacionais.
 - **Precedência**: Não duplique, reinterprete nem crie regras divergentes neste arquivo. Em qualquer caso de ambiguidade ou conflito, [`AGENTS.md`](./AGENTS.md) prevalece absolutamente.
 
+## Regras Adicionadas à Governança
+
+### Ciclo de Entrega (Build, Deploy, Anotação e Fechamento Integral)
+O ciclo de entrega de qualquer demanda de software é composto obrigatoriamente por três etapas operacionais integradas:
+1. **Build** (História, Épico ou Tarefa): Compilação, empacotamento e geração dos artefatos executáveis ou distribuições.
+2. **Deploy** (História, Épico ou Tarefa): Publicação, disponibilização e ativação no ambiente de execução/runtime alvo.
+3. **Anotação da Execução e Fechamento dos Cards**: Registro completo das evidências de execução técnica, resumo para stakeholders e encerramento formal dos cards no Jira.
+
+#### Dependência do Card Mais Superior na Ordem (Hierarquia: História > Épico > Tarefa)
+O Build, o Deploy e as anotações dependem estritamente do **card mais superior na ordem hierárquica** da demanda em execução:
+- **Demanda orientada a História (Story como raiz):** Caso a entrega pertença a uma História (que agrupa Épicos e Tarefas), o Build consolidado, o Deploy final e as anotações globais de entrega ocorrem ancorados no nível da História, após a prontidão das tarefas e épicos subordinados.
+- **Demanda orientada a Épico (Epic como raiz):** Caso a entrega pertença a um Épico sem História superior (agrupando Tarefas), o Build, o Deploy e as anotações consolidam-se no nível do Épico após a execução das tarefas subordinadas.
+- **Demanda isolada em Tarefa (Task isolada):** Caso a demanda seja uma Tarefa pontual ou Bug Fix independente, o Build, Deploy e anotações ocorrem diretamente no escopo da respectiva Tarefa.
+
+#### Regra Inegociável: Nenhum Card Aberto Após a Conclusão
+Ao finalizar o ciclo de entrega, **nenhum card da árvore de trabalho deve permanecer aberto**:
+- Todas as Tarefas filhas, Épicos intermediários e a História mais superior devem ser obrigatoriamente transicionados para **`Concluído`**.
+- O fechamento ocorre de forma consistente (todas as tarefas executadas fechadas, o épico agrupador fechado e a história consolidada fechada).
+- É terminantemente proibido deixar cards órfãos, subtarefas pendentes ou cards pais abertos após a conclusão e validação operacional da entrega.
+
+### Critério Inegociável de Conclusão (100% Operacional em Runtime)
+Uma tarefa ou bug somente pode ser considerada executada e transicionada para Concluído quando a entrega estiver 100% implementada, integrada e comprovadamente operacional em seu ambiente de execução real (runtime ativa, serviço carregado, integrado e funcionando na prática de ponta a ponta, e não apenas como código estático commitado em repositório ou testes teóricos/mockados). A validação em execução real no sistema alvo é obrigatória antes de encerrar o ciclo.
+
+### Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano
+Caso o agente encontre qualquer impossibilidade de implementar, configurar ou disponibilizar a tarefa em estado 100% operacional por ausência de infraestrutura, falta de acessos/credenciais, dependências externas não provisionadas ou restrições de ambiente:
+- É terminantemente proibido mascarar a entrega ou avançar o card falsamente como concluído;
+- O agente deve parar a esteira imediatamente, registrar um comentário detalhado no Jira (`addCommentToJiraIssue`) documentando as evidências do bloqueio;
+- Deve notificar formalmente o operador humano no chat, descrevendo com precisão técnica qual infraestrutura, credencial ou estrutura externa precisa ser providenciada para desbloquear a tarefa.
+
 ## Harness
 
 This project uses the Application Development Harness.
@@ -433,11 +462,13 @@ flowchart TD
 | **Review**              | `reviewer-agent`  | Inspeção de código, segurança e padrões.                                  |
 | **Pronto Para Testar**  | `reviewer-agent`  | Review aprovado 100%. Sugestões não-bloqueantes viram cards no Backlog.   |
 | **Testando**            | `tester-agent`    | Execução dos quality gates de QA do projeto (linter e testes).           |
-| **Concluído**           | QA / Revisor      | QA 100% aprovado; commit semântico realizado e card fechado.              |
+| **Concluído**           | QA / Revisor      | QA 100% aprovado, entrega 100% operacional em runtime real, commit semântico realizado e card fechado. |
 
 > **Nota:** IDs de status e transições variam conforme o projeto Jira e devem ser resolvidos dinamicamente pelo agente via API (`getTransitionsForJiraIssue`).
 
-### Diretrizes de Rejeição e Sugestões:
+### Diretrizes de Rejeição, Bloqueio e Sugestões:
+- **Critério Inegociável de Conclusão (100% Operacional em Runtime):** Uma tarefa ou bug somente pode ser transicionada para Concluído quando comprovadamente operacional em runtime ativo no ambiente real integrado.
+- **Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano:** Se houver impossibilidade técnica de manter 100% operacional por ausência de infraestrutura/credenciais/acessos, é terminantemente proibido mascarar como concluído. Pare imediatamente, registre comentário via `addCommentToJiraIssue` com evidências técnicas e notifique formalmente o operador humano no chat.
 - **Apontamentos:** Se houver qualquer falha ou rejeição no Review ou no QA, registre **comentários individuais detalhados** no card (arquivo, linha, causa raiz e recomendação) e retorne o card para **`A Fazer`**.
 - **Sugestões:** Sugestões não-bloqueantes nunca atrasam a entrega; avance para a próxima fase e crie novos cards em **`Backlog`** com link para o card de origem.
 
@@ -485,3 +516,5 @@ flowchart TD
 5. **Quality Gates:** Nenhuma entrega é concluída sem passar na auditoria do `harness-doctor.py`.
 6. **Entrega Completa:** Faça sempre o commit semântico inicial e o push para o repositório remoto.
 7. **Anonimato de IA (Ghostwriting):** É ESTRITAMENTE PROIBIDO incluir qualquer referência a IA, Claude, Claude Code, Antigravity, LLMs, ChatGPT, bots ou prompts em mensagens de commit, comentários no código, documentação pública, PRs ou qualquer texto do projeto. Todo o artefato produzido e o histórico de commits devem refletir autoria 100% humana.
+8. **Critério Inegociável de Conclusão (100% Operacional em Runtime):** Uma tarefa ou bug somente pode ser considerada executada e transicionada para Concluído quando a entrega estiver 100% implementada, integrada e comprovadamente operacional em seu ambiente de execução real (runtime ativa, serviço carregado, integrado e funcionando na prática de ponta a ponta).
+9. **Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano:** Se houver impossibilidade por ausência de infraestrutura, credenciais ou ambiente externo, nunca mascarar a entrega: interrompa a esteira imediatamente, registre o bloqueio detalhado no Jira (`addCommentToJiraIssue`) e notifique formalmente o humano no chat.

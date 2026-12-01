@@ -17,10 +17,13 @@ O ciclo de vida padrão de qualquer card obedece rigorosamente ao modelo **1 Eta
 
 ```mermaid
 flowchart TD
-    Backlog["1. Backlog\n(Triagem / Humano)"] -->|Card Selecionado| Refinamento["2. Em Refinamento\n(PO Agent)"]
+    Backlog["1. Backlog\n(Triagem / Discovery)"] -->|Melhoria/Feature| Refinamento["2. Em Refinamento\n(PO Agent)"]
     Refinamento -->|PRD Aprovado| Arquitetura["3. Em Arquitetura\n(Architect Agent)"]
     Arquitetura -->|TRD & ADRs Aprovados| Planejamento["4. Em Planejamento\n(Planner Agent)"]
     Planejamento -->|OpenSPEC & Tasks Prontas| AFazer["5. A Fazer\n(Fila de Execução)"]
+    Backlog -->|Bug/Correção: Inválido| Recusado["Encerrado / Cancelado\n(Comentário de Recusa)"]
+    Backlog -->|Bug/Correção: Válido| PlanejBug["/brainstorming (Bounded)\n+ Plano de Execução"]
+    PlanejBug -->|Plano Pronto| AFazer
     AFazer -->|Início da Implementação| Desenvolvimento["6. Em Desenvolvimento\n(Developer Agent)"]
     Desenvolvimento -->|Código & Testes Unitários OK| Review["7. Em Review\n(Reviewer Agent)"]
     
@@ -39,7 +42,8 @@ flowchart TD
 
 | Ordem | Status Canônico no Jira | Agente Responsável | Artefato de Entrada | Trabalho Executado | Critério de Saída (DoD da Etapa) |
 |:---:|:------------------------ |:------------------ |:------------------- |:------------------ |:-------------------------------- |
-| **1** | **Backlog** | *Humano / Triage* | Ideia ou Demanda Bruta | Triagem inicial e priorização da demanda | Card aceito para especificação formal |
+| **1** | **Backlog** | *Humano / Triage* | Ideia, Feature ou Bug | Triagem inicial: para **Melhorias**, encaminha para `Em Refinamento`; para **Bugs/Correções**, valida descrição no Discovery (recusa com comentário se inválido, ou planeja via `/brainstorming` Bounded sem PO/Arquiteto) | Card aceito (melhoria → `Em Refinamento`; bug válido → `A Fazer` com plano) ou recusado |
+| **-** | **Cancelado / Recusado** | *Triage / Agente* | Bug/Correção inválido | Registro de comentário detalhado no Jira com evidências da recusa | Card encerrado/cancelado no board |
 | **2** | **Em Refinamento** | `po` | Card Bruto | Brainstorming com stakeholder + Regras de negócio | PRD aprovado em `docs/prds/PRD-NNN.md` |
 | **3** | **Em Arquitetura** | `architect` | PRD aprovado | Modelagem de dados, limites de sistema e ADRs | TRD atualizado em `docs/trd.md` + ADRs |
 | **4** | **Em Planejamento** | `planner` | PRD + TRD | Quebra técnica detalhada e cenários executáveis | OpenSPEC em `docs/specs/` + Tasks no Jira |
@@ -50,7 +54,7 @@ flowchart TD
 | **9** | **Em Testes** | `tester` | Branch com build | Suíte hermética completa, lint, tipos e testes | 100% testes verdes (Testing Gate) |
 | **10** | **Em Documentação** | `documentation` | Código validado | Atualização de docs, README e referências | Docs sincronizados com a codebase real |
 | **11** | **Pronto para Release** | `release` | Docs sincronizados | Versionamento semântico (SemVer), tags e release notes | Tag criada e release notes publicadas |
-| **12** | **Concluído** | *Sistema / Release* | Release finalizada | Encerramento do ciclo de vida | Card fechado |
+| **12** | **Concluído** | *Sistema / Release* | Release finalizada e runtime 100% operacional | Encerramento do ciclo de vida | Entrega 100% integrada e comprovadamente operacional em runtime real no sistema alvo |
 
 > **Nota de Resolução de IDs de Transição:** Cada espaço e projeto no Jira possui IDs numéricos próprios de status e transições. O agente deve inspecionar as transições disponíveis dinamicamente via MCP Atlassian (`getTransitionsForJiraIssue`) ou REST API (`/rest/api/3/issue/{key}/transitions`) para resolver o ID correspondente ao status canônico desejado.
 
@@ -60,12 +64,26 @@ flowchart TD
 
 ### 2.0 Criação e Preenchimento Obrigatório dos Cards (Nunca Deixar Vazio)
 - **Proibição de Cards Vazios**: Nenhum card no Jira pode ser criado ou mantido com a descrição em branco (`description: null` ou apenas com o título/summary).
-- **Conteúdo Estruturado Mandatório na Descrição**:
-  1. **Contexto & Problema**: Detalhamento da motivação, cenário real, dores do usuário ou bug observado.
-  2. **Escopo e Requisitos**: Lista clara de requisitos funcionais e técnicos a serem atendidos.
-  3. **Critérios de Aceite**: Itens mensuráveis e objetivos para validar a conclusão da demanda.
-  4. **Links de Rastreabilidade**: Caminhos relativos para os documentos gerados pelo harness (`PRD`, `TRD`, `OpenSPEC`).
 - **Sincronização Contínua**: O orquestrador e subagentes devem manter a descrição do card refinada e atualizada conforme o escopo e as decisões de arquitetura evoluem.
+
+#### Regras de Criação de Cards de Tarefas (Implementação ou Correção)
+> **Atenção:** As regras a seguir aplicam-se **estritamente a cards de tarefas (`Task` / `Subtask`) de implementação ou correção de bugs**. **Não se aplicam a cards de História (`Story`) ou Épicos (`Epic`)**, que servem para agrupamento macro.
+
+Todo card de tarefa técnica de implementação ou correção deve conter obrigatoriamente as 7 seções:
+1. **📌 Título da Tarefa (Resumo)**: Linha curta e direta no formato `Ação + Componente/Contexto` (Ex: *Implementar endpoint de paginação na API de listagem de produtos*).
+2. **📖 Contexto e Objetivo (Background)**: Breve explicação do motivo pelo qual a tarefa é necessária e qual valor ela agrega. Dica para IA: explicar a dor atual ou funcionalidade macro para situar o agente no fluxo do software.
+3. **🎯 Critérios de Aceitação (User Stories / Requisitos)**: Lista em tópicos do comportamento esperado após a implementação. Dica para IA: usar formato funcional ou comportamental (ex: `Dado que... Quando... Então...`).
+4. **🛠️ Regras de Negócio e Restrições**: Limites do que pode e não pode ser feito (segurança, permissões, limites). Dica para IA: explicitar o que **não** fazer para evitar alucinações.
+5. **💻 Especificações Técnicas (Arquitetura)**: Onde alterar o código e quais tecnologias/padrões usar (arquivos de referência, tabelas, dependências, design patterns do projeto).
+6. **🧪 Cenários de Testes Necessários**: Testes automatizados (unitários, integração, e2e) a serem escritos ou validados, discriminando casos de sucesso e casos de erro.
+7. **📤 Definição de Pronto (Definition of Done - DoD)**: Checklist final para considerar a tarefa concluída com sucesso (documentação, cobertura de testes, linter 100% limpo).
+
+### 2.0.1 Roteamento no Discovery por Tipo de Card (`Backlog`)
+- **Melhoria / Feature (Nova Funcionalidade):** Deve seguir **obrigatoriamente** todo o fluxo completo de planejamento (`2.1 Em Refinamento` com P.O. → `2.2 Em Arquitetura` com Arquiteto → `2.3 Em Planejamento` com OpenSPEC → `A Fazer`).
+- **Correção / Bug:**
+  1. **Validação no Discovery (Hard-Gate):** Analisar a descrição do card contra o código-fonte, configurações e comportamento real do sistema para confirmar se o problema/correção é procedente.
+  2. **Caso Negativo (Inválido / Incorreto):** Recusar o card — adicionar comentário detalhado no Jira explicando **o porquê da recusa** (com evidências técnicas) e transicionar para o status de encerramento/cancelamento disponível no board (`Cancelado`, `Recusado` ou `Concluído` com resolução de recusa, via `getTransitionsForJiraIssue`).
+  3. **Caso Positivo (Procedente):** **Dispensam-se P.O. (`Em Refinamento`/PRD) e Arquiteto (`Em Arquitetura`/TRD/OpenSPEC/ADRs)**. Planejar a execução usando `/brainstorming` (caminho *Bounded*), gerando o plano curto de execução em `docs/execution/<jira>-plan.md` (incluindo teste de regressão) e movendo o card diretamente para `A Fazer`.
 
 ### 2.1 Refinamento de Negócio (`Em Refinamento` - Responsável: `po`)
 - **Entrada:** Card em `Backlog` é movido para `Em Refinamento`.
@@ -126,6 +144,7 @@ flowchart TD
   * **Segurança e Governança:** Blindagem de dados, isolamento Zero-Trust e compliance.
   * **Guia de Atualização:** Passos práticos para instalação/upgrade.
 - **Comentário para Humanos Leigos (Obrigatório):** Antes de mover para `Concluído`, o agente deve gerar e publicar no card do Jira um resumo em linguagem não técnica voltado a humanos leigos (conforme `.agents/templates/layperson-summary-comment.md`), explicando o que mudou, os benefícios e as ações tomadas.
+- **Validação em Runtime Obrigatória:** Antes de transicionar para `Concluído`, a entrega deve estar comprovadamente 100% operacional no ambiente de execução real.
 - **Transição:** Move o card para **`Concluído`**.
 
 ---
@@ -136,3 +155,35 @@ flowchart TD
 2. **Retorno Direto:** Se houver rejeição no Review, Segurança ou Testes, o card **retorna diretamente para `Em Desenvolvimento`**, sem precisar reabrir todo o ciclo de planejamento a menos que haja mudança explícita de escopo.
 3. **Desdobramento de Sugestões:** Melhorias que não sejam impeditivas para a entrega atual nunca devem bloquear o card; o agente deve registrá-las como novos cards no `Backlog` com link para o card original.
 4. **Resumo Executivo para Humanos Leigos ao Fechar Cards:** Todo encerramento de card de tarefa (Feature ou Bug) exige obrigatoriamente um comentário final com resumo em linguagem leiga, acessível a stakeholders, diretores e usuários de negócio, detalhando o que foi feito, o ganho prático e os testes realizados.
+
+---
+
+## 5. Regras Adicionadas à Governança
+
+### Ciclo de Entrega (Build, Deploy, Anotação e Fechamento Integral)
+O ciclo de entrega de qualquer demanda de software é composto obrigatoriamente por três etapas operacionais integradas:
+1. **Build** (História, Épico ou Tarefa): Compilação, empacotamento e geração dos artefatos executáveis ou distribuições.
+2. **Deploy** (História, Épico ou Tarefa): Publicação, disponibilização e ativação no ambiente de execução/runtime alvo.
+3. **Anotação da Execução e Fechamento dos Cards**: Registro completo das evidências de execução técnica, resumo para stakeholders e encerramento formal dos cards no Jira.
+
+#### Dependência do Card Mais Superior na Ordem (Hierarquia: História > Épico > Tarefa)
+O Build, o Deploy e as anotações dependem estritamente do **card mais superior na ordem hierárquica** da demanda em execução:
+- **Demanda orientada a História (Story como raiz):** Caso a entrega pertença a uma História (que agrupa Épicos e Tarefas), o Build consolidado, o Deploy final e as anotações globais de entrega ocorrem ancorados no nível da História, após a prontidão das tarefas e épicos subordinados.
+- **Demanda orientada a Épico (Epic como raiz):** Caso a entrega pertença a um Épico sem História superior (agrupando Tarefas), o Build, o Deploy e as anotações consolidam-se no nível do Épico após a execução das tarefas subordinadas.
+- **Demanda isolada em Tarefa (Task isolada):** Caso a demanda seja uma Tarefa pontual ou Bug Fix independente, o Build, Deploy e anotações ocorrem diretamente no escopo da respectiva Tarefa.
+
+#### Regra Inegociável: Nenhum Card Aberto Após a Conclusão
+Ao finalizar o ciclo de entrega, **nenhum card da árvore de trabalho deve permanecer aberto**:
+- Todas as Tarefas filhas, Épicos intermediários e a História mais superior devem ser obrigatoriamente transicionados para **`Concluído`**.
+- O fechamento ocorre de forma consistente (todas as tarefas executadas fechadas, o épico agrupador fechado e a história consolidada fechada).
+- É terminantemente proibido deixar cards órfãos, subtarefas pendentes ou cards pais abertos após a conclusão e validação operacional da entrega.
+
+### Critério Inegociável de Conclusão (100% Operacional em Runtime)
+Uma tarefa ou bug somente pode ser considerada executada e transicionada para Concluído quando a entrega estiver 100% implementada, integrada e comprovadamente operacional em seu ambiente de execução real (runtime ativa, serviço carregado, integrado e funcionando na prática de ponta a ponta, e não apenas como código estático commitado em repositório ou testes teóricos/mockados). A validação em execução real no sistema alvo é obrigatória antes de encerrar o ciclo.
+
+### Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano
+Caso o agente encontre qualquer impossibilidade de implementar, configurar ou disponibilizar a tarefa em estado 100% operacional por ausência de infraestrutura, falta de acessos/credenciais, dependências externas não provisionadas ou restrições de ambiente:
+1. **Proibição de Mascarar Entregas:** É terminantemente proibido mascarar a entrega ou avançar o card falsamente como concluído;
+2. **Parada Imediata e Registro no Jira:** O agente deve parar a esteira imediatamente, registrar um comentário detalhado no Jira (`addCommentToJiraIssue`) documentando as evidências do bloqueio;
+3. **Notificação Formal ao Humano:** Deve notificar formalmente o operador humano no chat, descrevendo com precisão técnica qual infraestrutura, credencial ou estrutura externa precisa ser providenciada para desbloquear a tarefa.
+

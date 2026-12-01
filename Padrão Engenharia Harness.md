@@ -341,6 +341,7 @@ A estrutura mínima deve ser:
 │   │   ├── test-plan.md
 │   │   ├── review.md
 │   │   ├── release-notes.md
+│   │   ├── layperson-summary-comment.md
 │   │   └── handoff.yaml
 │   │
 │   ├── languages/
@@ -604,17 +605,19 @@ Responsável por:
 
 Responsável por:
 
-* implementação de código;
-* testes unitários herméticos;
-* aderência estrita à especificação OpenSPEC.
+* validação prévia de contratos, interfaces e DTOs definidos na especificação/plano (proibido inventar contratos);
+* ciclo TDD mandatório para testes unitários herméticos (Red-Green-Refactor) antes do código em `src/`;
+* implementação de código-fonte em estrita conformidade com a especificação OpenSPEC;
+* implementação de testes de integração para adaptadores isolados de rede real.
 
 ## Tester
 
 Responsável por:
 
-* estratégia de testes herméticos;
-* execução da suíte de testes e cobertura mínima;
-* análise de regressões e falhas.
+* auditoria independente dos testes desenvolvidos no ciclo TDD (garantir significância e ausência de testes tautológicos);
+* elaboração e execução de testes complementares de edge cases, dados adversos, concorrência e regressão;
+* execução da tríade de testes herméticos e validação do limiar de cobertura mínima (>= 80%);
+* autoridade de veto no Testing Gate para prevenção de defeitos em produção.
 
 ## Reviewer
 
@@ -646,9 +649,13 @@ Responsável por:
 
 Responsável por:
 
-* validação final e testes de fumaça;
+* condução do ciclo de entrega (Build, Deploy e Anotações de Execução);
+* ancoragem do ciclo no card superior na ordem hierárquica (História > Épico > Tarefa);
+* validação final em runtime real (100% operacional);
+* fechamento integral em cascata: nenhum card deve permanecer aberto após a conclusão;
 * versionamento semântico e tags Git;
-* release notes e changelog.
+* release notes e changelog estruturados no GitHub;
+* publicação de comentário com resumo para humanos leigos em cards concluídos.
 
 ---
 
@@ -811,7 +818,59 @@ Review
 Release
 ```
 
+### Regras para Abertura de Cards e Hierarquia
+
+* **Cards de História (Story):** destinados a contar a história do usuário. Somente podem ser abertos para agrupar épicos.
+* **Cards de Épicos (Epic):** servem para agrupar as tarefas subdividindo por ação dentro da história.
+* **Cards de Tarefas (Task):** são os cards nos quais os agentes de execução vão se basear, podendo ser para Features ou Bugs.
+
+### Regras de Criação de Cards de Tarefas (Implementação ou Correção)
+
+> **Escopo Restrito:** As regras abaixo aplicam-se **exclusivamente a cards de tarefas técnicas (`Task` / `Subtask`) de implementação ou correção de bugs**. **Não são aplicáveis a cards de História (`Story`) ou Épicos (`Epic`)**, que servem para agrupamento macro e visões de negócio.
+
+Ao elaborar a descrição e os requisitos de uma tarefa de implementação ou correção, deve-se estruturar obrigatoriamente as 7 seções:
+
+#### 1. 📌 Título da Tarefa (Resumo)
+* **O que é:** Uma linha curta e direta no formato `Ação + Componente/Contexto`.
+* **Exemplo:** `Implementar endpoint de paginação na API de listagem de produtos`.
+
+#### 2. 📖 Contexto e Objetivo (Background)
+* **O que é:** Uma breve explicação do motivo pelo qual essa tarefa é necessária e qual valor ela agrega ao sistema.
+* **Dica para IA:** Explique a dor atual ou a funcionalidade macro para situar o agente no fluxo do software.
+
+#### 3. 🎯 Critérios de Aceitação (User Stories / Requisitos)
+* **O que é:** Uma lista em tópicos (bullet points) do comportamento esperado do software após a implementação. É a parte mais importante para a IA.
+* **Dica para IA:** Use o formato funcional ou de comportamento (ex: `Dado que... Quando... Então...`).
+* **Exemplo:**
+  * O endpoint deve aceitar os parâmetros `page` e `limit`.
+  * Se `limit` não for informado, o padrão deve ser 20.
+
+#### 4. 🛠️ Regras de Negócio e Restrições
+* **O que é:** Os limites do que pode e não pode ser feito. Validações de segurança, permissões e regras específicas.
+* **Dica para IA:** IAs tendem a "alucinar" se não houver restrições. Diga explicitamente o que **não** fazer.
+* **Exemplo:** Usuários sem a role `'admin'` devem receber erro 403. Não deve ser permitido valores negativos no parâmetro `'page'`.
+
+#### 5. 💻 Especificações Técnicas (Arquitetura)
+* **O que é:** Onde o código deve ser alterado e quais tecnologias/padrões usar.
+* **Dica para IA:** Liste arquivos de referência, tabelas do banco de dados envolvidas, novos pacotes que devem ou não ser instalados e padrões de design da sua base de código.
+* **Exemplo:** Alterar o controlador `ProductController.ts`. Utilizar o ORM Prisma para a consulta. Seguir o padrão de Repository já existente no projeto.
+
+#### 6. 🧪 Cenários de Testes Necessários
+* **O que é:** Quais testes automatizados (unitários, de integração ou e2e) o agente deve escrever ou validar.
+* **Dica para IA:** Agentes de IA são excelentes escrevendo testes se você disser exatamente quais caminhos testar.
+* **Exemplo:**
+  * *Caso de Sucesso:* Retornar status 200 com a lista paginada correta.
+  * *Caso de Erro:* Retornar 400 se o parâmetro `page` for uma string.
+
+#### 7. 📤 Definição de Pronto (Definition of Done - DoD)
+* **O que é:** O checklist final para o agente considerar a tarefa concluída com sucesso.
+* **Exemplo:**
+  * Código documentado seguindo o padrão JSDoc.
+  * Cobertura de testes acima de 80% no arquivo modificado.
+  * Nenhum aviso (warning) de Linter pendente.
+
 ---
+
 
 # 20. Documentação
 
@@ -930,21 +989,23 @@ O implementation plan deve permitir relacionar:
 
 ```text
 Requirement
-→ component
+→ interface / contract
+→ unit tests (TDD)
 → source files
-→ implementation step
-→ tests
+→ integration tests
+→ validation
 ```
 
 Deve conter:
 
 ```text
 Requirements
+Contracts and Interfaces (mandatory prior definition)
 Files
 Components
 Dependencies
-Steps
-Testing Strategy
+Steps (TDD: RED -> GREEN -> REFACTOR)
+Testing Strategy (Unit Hermetic vs Integration Adapters)
 Migration Strategy
 Rollback Strategy
 Validation

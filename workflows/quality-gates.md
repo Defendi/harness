@@ -68,6 +68,7 @@ Garantir que nenhuma demanda transicione de status no Jira ou avance no ciclo de
   1. Comando de build (`language.yaml:commands.build`) executado com sucesso.
   2. Árvore Git limpa (sem arquivos não commitados ou não rastreados).
   3. `docs/execution/release-notes-vX.Y.Z.md` criado e tag Git anotada.
+  4. **Critério Inegociável de Conclusão (100% Operacional em Runtime):** Entrega 100% implementada, integrada e comprovadamente operacional em runtime ativo no sistema alvo. Proibido transicionar para Concluído com validação apenas estática ou teórica.
 
 ---
 
@@ -77,3 +78,8 @@ Garantir que nenhuma demanda transicione de status no Jira ou avance no ciclo de
   2. A transição no Jira é bloqueada.
   3. O card é mantido no status atual e recebe comentário de erro com o log resumido.
   4. O trabalho retorna ao agente responsável para saneamento.
+- **Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano:**
+  Caso haja impossibilidade por ausência de infraestrutura, credenciais, acessos ou dependências externas:
+  1. É terminantemente proibido mascarar a entrega ou avançar o card falsamente como concluído.
+  2. O agente deve parar a esteira imediatamente e registrar comentário detalhado no Jira (`addCommentToJiraIssue`) documentando as evidências do bloqueio.
+  3. Deve notificar formalmente o operador humano no chat, descrevendo a infraestrutura ou credencial exata necessária para o desbloqueio.

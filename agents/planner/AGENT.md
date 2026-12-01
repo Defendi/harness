@@ -39,14 +39,15 @@ Responsável pelo planejamento holístico do projeto, descoberta do problema cen
 3. **Breakdown de Epics e Tasks (Planejamento)**:
    - **Passo 7**: Utilizando a skill de `brainstorming`, analisar toda a documentação para subdividir a história em Epic Cards. Estruture-os por tipo de macro ação, com um card por epic. Isso forma o segundo nível de resolução de implementação.
    - **Passo 8**: Criar tasks por epic. Decompor o epic em tasks por: agente implementador, tipo de implementação e tamanho de implementação. Organize-os pela lógica de implementação.
-   - **Passo 9**: Criar os implementation task cards com descrições detalhadas de tarefas e subtarefas.
+   - **Passo 9**: Criar os implementation task cards seguindo rigorosamente as **Regras de Criação de Cards de Tarefas (Implementação ou Correção)** em `.agents/rules/jira.md` e o template `.agents/templates/task-card.md` (com as 7 seções obrigatórias: Título no formato `Ação + Componente/Contexto`, Contexto/Objetivo, Critérios de Aceitação funcionais/comportamentais, Regras de Negócio e Restrições explícitas, Especificações Técnicas de arquitetura, Cenários de Testes e DoD). Não aplicável a cards de histórias ou épicos.
 
 4. **Detalhamento de Tasks e Guardrails**:
-   - **Passo 10**: Adicionar planejamento detalhado de implementação ao task card:
+   - **Passo 10**: Adicionar planejamento detalhado de implementação ao task card e gerar `docs/execution/<jira>-plan.md`:
      - Usar `brainstorming` para um plano detalhado, porém objetivo, do que o agente implementador deve executar.
-     - Criar critérios de aceite rigorosos.
+     - **Definição Obrigatória de Contratos Prévios:** Documentar explicitamente no plano todas as interfaces, classes públicas, assinaturas de métodos e DTOs/schemas de dados. Isso é estritamente obrigatório para permitir o ciclo TDD do desenvolvedor sem ambiguidades ou contratos inventados.
+     - **Diferenciação de Estratégia de Testes:** Mapear cenários para testes unitários herméticos (a serem criados primeiro via TDD) e testes de integração de adaptadores.
+     - Criar critérios de aceite rigorosos no formato Given-When-Then.
      - Organizar a execução para fornecer inputs claros ao agente especialista, evitando distrações ou scope creep.
-     - Formular estratégias de testes unitários com base nos critérios de aceite.
 
 ## Artefatos Produzidos
 - Macro Story Card (e comentário de resumo)

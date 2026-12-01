@@ -96,3 +96,33 @@ As transições de estado entre agentes devem produzir artefatos persistentes e 
 - Implementação → Review: Código-fonte + Testes + Resumo de diff
 - Review → Testes / Handoff: `docs/execution/<jira>-review.md`
 - Testes → Release / Done: Relatório de execução de testes + Quality gates verificados
+
+## 9. Regras Adicionadas à Governança
+
+### Ciclo de Entrega (Build, Deploy, Anotação e Fechamento Integral)
+O ciclo de entrega de qualquer demanda de software é composto obrigatoriamente por três etapas operacionais integradas:
+1. **Build** (História, Épico ou Tarefa): Compilação, empacotamento e geração dos artefatos executáveis ou distribuições.
+2. **Deploy** (História, Épico ou Tarefa): Publicação, disponibilização e ativação no ambiente de execução/runtime alvo.
+3. **Anotação da Execução e Fechamento dos Cards**: Registro completo das evidências de execução técnica, resumo para stakeholders e encerramento formal dos cards no Jira.
+
+#### Dependência do Card Mais Superior na Ordem (Hierarquia: História > Épico > Tarefa)
+O Build, o Deploy e as anotações dependem estritamente do **card mais superior na ordem hierárquica** da demanda em execução:
+- **Demanda orientada a História (Story como raiz):** Caso a entrega pertença a uma História (que agrupa Épicos e Tarefas), o Build consolidado, o Deploy final e as anotações globais de entrega ocorrem ancorados no nível da História, após a prontidão das tarefas e épicos subordinados.
+- **Demanda orientada a Épico (Epic como raiz):** Caso a entrega pertença a um Épico sem História superior (agrupando Tarefas), o Build, o Deploy e as anotações consolidam-se no nível do Épico após a execução das tarefas subordinadas.
+- **Demanda isolada em Tarefa (Task isolada):** Caso a demanda seja uma Tarefa pontual ou Bug Fix independente, o Build, Deploy e anotações ocorrem diretamente no escopo da respectiva Tarefa.
+
+#### Regra Inegociável: Nenhum Card Aberto Após a Conclusão
+Ao finalizar o ciclo de entrega, **nenhum card da árvore de trabalho deve permanecer aberto**:
+- Todas as Tarefas filhas, Épicos intermediários e a História mais superior devem ser obrigatoriamente transicionados para **`Concluído`**.
+- O fechamento ocorre de forma consistente (todas as tarefas executadas fechadas, o épico agrupador fechado e a história consolidada fechada).
+- É terminantemente proibido deixar cards órfãos, subtarefas pendentes ou cards pais abertos após a conclusão e validação operacional da entrega.
+
+### Critério Inegociável de Conclusão (100% Operacional em Runtime)
+Uma tarefa ou bug somente pode ser considerada executada e transicionada para Concluído quando a entrega estiver 100% implementada, integrada e comprovadamente operacional em seu ambiente de execução real (runtime ativa, serviço carregado, integrado e funcionando na prática de ponta a ponta, e não apenas como código estático commitado em repositório ou testes teóricos/mockados). A validação em execução real no sistema alvo é obrigatória antes de encerrar o ciclo.
+
+### Protocolo de Bloqueio e Escalação de Infraestrutura ao Humano
+Caso o agente encontre qualquer impossibilidade de implementar, configurar ou disponibilizar a tarefa em estado 100% operacional por ausência de infraestrutura, falta de acessos/credenciais, dependências externas não provisionadas ou restrições de ambiente:
+- É terminantemente proibido mascarar a entrega ou avançar o card falsamente como concluído;
+- O agente deve parar a esteira imediatamente, registrar um comentário detalhado no Jira (`addCommentToJiraIssue`) documentando as evidências do bloqueio;
+- Deve notificar formalmente o operador humano no chat, descrevendo com precisão técnica qual infraestrutura, credencial ou estrutura externa precisa ser providenciada para desbloquear a tarefa.
+
